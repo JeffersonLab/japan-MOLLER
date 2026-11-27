@@ -54,6 +54,7 @@ Options:
   - `--pipeline` reads, decodes and cuts the events and passes them through the event ring in a reader thread, while the main thread processes the events that leave the ring.
   - `--pattern-thread`, together with `--pipeline`, `--enable-rntuples` and `--rntuple-writer-thread`, processes the helicity patterns in a third thread.
   - All of them together: `--rntuple-writer-thread --async-histograms --histogram-threads 2 --pipeline --pattern-thread`.
+- `--rntuple-segment-seconds N` writes the per-event RNTuples to a new segment file every N seconds, so they can be drawn while the run is still being analyzed (see step 4).
 - `--disable-histos` skips histograms. The panguin configuration doesn't use them.
 
 The option names must be spelled exactly as shown (`--disable-trees`, not `--disable-ttrees`). `qwparity` prints a warning for unrecognized options.
@@ -121,6 +122,45 @@ export DISPLAY=:0
 cd panguin
 ./build/panguin -f macros/rntuple_mock_test.cfg
 ```
+
+### Segmented output: drawing a run in progress
+
+An RNTuple in a ROOT file can only be read once its writer has finished: the index of its data (the footer) and its entry in the file's key list (the anchor) are written last. While `qwparity` writes a single file, panguin can't read any of it.
+
+With `--rntuple-segment-seconds N`, `qwparity` instead writes the per-event RNTuples to a series of small files, closing one and starting the next every N seconds. Each closed file is complete and readable:
+
+```bash
+mkdir -p rootfiles/rntuple
+build/qwparity -r 4 --config qwparity_simple.conf --detectors mock_newdets.map \
+    --datahandlers mock_datahandlers.map --data . --rootfiles rootfiles/rntuple \
+    --enable-rntuples --rntuple-channel-arrays --rntuple-compression-level 1 \
+    --rntuple-writer-thread --async-histograms --histogram-threads 2 --pipeline --pattern-thread \
+    --rntuple-segment-seconds 5
+```
+
+This writes `isu_sample_4.rnt0000.root`, `isu_sample_4.rnt0001.root`, ..., about one per 5 seconds of analysis (11 for the 100,000 events). Histograms and the correlator results stay in `isu_sample_4.root`, which is completed at the end of the run.
+
+How the segments are written:
+
+- The segment files are written by the RNTuple writer thread, which is turned on automatically. It starts the next segment between two entries.
+- Each segment is written as `isu_sample_4.rntNNNN.root.part` and renamed when it is complete, so a reader never sees a partial segment.
+- A finished segment is completed in a background thread while the next one is filled. `--rntuple-segment-async=false` completes it in the writer thread instead.
+- An RNTuple with no entries during a segment is left out of that segment file. The running sums, burst results and correlator results therefore appear only in the last segment or the main file.
+- The segment files of an earlier analysis of the same run are deleted when the first segment is opened.
+- The output is identical to a single-file run, and the segments cost no measurable time.
+
+To watch the run in progress, use [`macros/rntuple_live_test.cfg`](macros/rntuple_live_test.cfg). Its `watchfile 5` line makes panguin check for new data every 5 seconds (plain `watchfile` checks every second). Start panguin before or during the run:
+
+```bash
+cd panguin
+./build/panguin -f macros/rntuple_live_test.cfg -v 1
+```
+
+- **Before the first segment is complete:** panguin waits.
+- **During the run:** `isu_sample_4.root` doesn't exist yet, so panguin reads the completed segments. It redraws whenever a new segment is complete, so the plots lag the analysis by up to about N seconds plus the refresh interval. With `-v 1`, each update prints a line such as `Update: ..., 4 RNTuple segment files, evt 38040 entries, mul 563 entries`.
+- **At the end of the run:** when `isu_sample_4.root` appears, panguin switches to it (`The run is complete: ...`) and shows all the data, including the histograms.
+
+The same configuration files (`rootfile ../rootfiles/rntuple/isu_sample_4.root`) work unchanged after the run: panguin reads each RNTuple from all the segments as one dataset, and the plots are the same as from a single file.
 
 ## 5. Optional: compare with TTree output
 
