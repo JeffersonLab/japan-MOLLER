@@ -28,6 +28,8 @@ private:
   std::vector <UInt_t> GetDrawIndex(UInt_t);
   Bool_t fFoundCfg;
   Bool_t fMonitor;
+  /// Update interval of the watchfile mode in ms (watchfile [seconds])
+  Int_t fUpdateInterval = 1000;
   int fVerbosity;
   int hist2D_nBinsX,hist2D_nBinsY;
   TString fPlotFormat;
@@ -58,6 +60,7 @@ public:
   std::vector <TString> SplitString(TString,TString);
   void OverrideRootFile(UInt_t);
   Bool_t IsMonitor() { return fMonitor; };
+  Int_t GetUpdateInterval() { return fUpdateInterval; };
 };
 
 #endif //panguinOnlineConfig_h

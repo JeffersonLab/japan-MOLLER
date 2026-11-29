@@ -132,6 +132,9 @@ Bool_t OnlineConfig::ParseConfig()
     }
     if(sConfFile[i][0] == "watchfile") {
       fMonitor = kTRUE;
+      // Optional update interval in seconds: watchfile [seconds]
+      if(sConfFile[i].size()>1 && atof(sConfFile[i][1]) > 0)
+        fUpdateInterval = (Int_t)(1000*atof(sConfFile[i][1]));
     }
     if(sConfFile[i][0] == "2DbinsX") {
       hist2D_nBinsX = atoi(sConfFile[i][1]);
