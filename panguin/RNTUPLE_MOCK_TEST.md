@@ -204,3 +204,41 @@ They come from known differences between the two modes:
 - `ErrorFlag` (page 4 pad 6) is stored as a double in the TTree, so TTree::Draw uses a non-integer axis for it. In RNTuple mode, panguin uses an integer axis because all the values are whole numbers. The data are the same; only the axis range differs.
 
 See the "RNTuple files" section of [README.md](README.md) for the full list of supported names and draw options.
+
+## 6. Reproduce the checks and the timings
+
+[`Tests/rntuple/`](../Tests/rntuple/README.md) has the scripts and ROOT macros used to check the RNTuple output and to measure the timings. They need the mock data file from step 2 and a slope file from one analysis (step 3), and run from any directory. They take their paths from environment variables:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `BUILD` | build directory with `qwparity` | `build` in the repository |
+| `DATA` | directory with `QwMock_4.log` | the repository |
+| `WORK` | scratch directory for output and logs (several GB per run) | `~/rntuple_bench` |
+| `EVENTS` | event range | per script |
+| `PASSES` | how often each configuration runs | per script |
+
+Each run starts from the same saved slope file, and the original `blueR4new.slope.root` is restored at the end.
+
+**Output checks** (10,000 events by default, a few minutes):
+
+```bash
+Tests/rntuple/run_output_checks.sh
+```
+
+This analyzes the mock data with TTree output, with RNTuple output in both layouts, and with every threading option and 2-second segment files, then checks that:
+- every TTree value is in the RNTuples, in both layouts (`compare_ttree_rntuple.C`);
+- the histograms of the TTree and RNTuple runs are identical (`compare_objects.C`);
+- the threading options and segment files change no RNTuple value and no histogram (`compare_rntuples.C`, `compare_objects.C`);
+- panguin draws the same 36 plots from the segment files as from a single file.
+
+It ends with `== 6 passed, 0 failed`. On 10,000 events, 182,751,342 TTree values and 20,178 histograms are compared.
+
+**Timings** (100,000 events; the configurations are interleaved in each pass):
+
+| Script | Measures | Run time |
+|---|---|---|
+| `Tests/rntuple/run_event_rate.sh` | event rate of TTree and RNTuple output, histograms on and off (4 passes) | about 40 min |
+| `Tests/rntuple/run_live_panguin.sh` | effect of segment files and of a live panguin on `qwparity`; panguin's update delay and redraw time (3 passes; needs a display, `DISPLAY=:0` on WSL) | about 15 min |
+| `Tests/rntuple/run_memory_vs_disk.sh` | TTree files on disk, a TMapFile in shared memory, RNTuples on disk, on a RAM disk (`/dev/shm`) and in segment files (3 passes) | about 60 min |
+
+Each prints a table with the total time, event-loop time, events per second, CPU time, memory and output size of every configuration (mean ± standard deviation over the passes). For a quick try, use fewer events and passes, e.g. `EVENTS=1:20000 PASSES=1 Tests/rntuple/run_event_rate.sh`. The absolute numbers depend on the machine; compare the configurations within one run of a script.

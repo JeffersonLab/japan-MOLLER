@@ -1,0 +1,5 @@
+# Shell and Python scripts must keep Unix line endings to run on Linux
+*.sh text eol=lf
+*.py text eol=lf
+*.C  text eol=lf
+*.md text eol=lf
