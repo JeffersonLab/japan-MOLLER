@@ -593,13 +593,13 @@ Int_t QwMollerADC_Channel::ProcessEvBuffer_oldmock(UInt_t* buffer, UInt_t num_wo
  if (num_words_left < fNumberOfDataWords)
     {
    std::cerr << "QwMollerADC_Channel::ProcessEvBuffer_oldmock: "
-	     << "Not enough words for old mock MOLLER ADC channel "
+             << "Not enough words for old mock MOLLER ADC channel "
        << GetElementName()
        << " "
-	     << "(need " << fNumberOfDataWords
+             << "(need " << fNumberOfDataWords
        << ", have " << num_words_left << ")!"
        << std::endl;
-	return 0;
+        return 0;
 }
 
 //copy local channel words
@@ -612,10 +612,10 @@ Int_t QwMollerADC_Channel::ProcessEvBuffer_oldmock(UInt_t* buffer, UInt_t num_wo
       fSoftwareBlockSum_raw = 0;
 
    for (Int_t blockindex = 0; blockindex < fBlocksPerEvent; blockindex++) {
-	const Int_t base = blockindex * 5;
+        const Int_t base = blockindex * 5;
 
-	Int_t ch_sum_block = raw_i32[base];
-	Long64_t ch_sumsq_block   = static_cast<Long64_t>(raw_i32[base + 1]);
+        Int_t ch_sum_block = raw_i32[base];
+        Long64_t ch_sumsq_block   = static_cast<Long64_t>(raw_i32[base + 1]);
         ch_sumsq_block           += static_cast<Long64_t>(raw_i32[base + 2]) << 32;
 
         Int_t ch_min_20           = raw_i32[base + 3];
@@ -629,7 +629,7 @@ Int_t QwMollerADC_Channel::ProcessEvBuffer_oldmock(UInt_t* buffer, UInt_t num_wo
         fSoftwareBlockSum_raw += ch_sum_block;
 }
 
-	// Old mock hardware/window sum
+        // Old mock hardware/window sum
         Long64_t ch_sum_win = static_cast<Long64_t>(raw_i32[20]);
         fHardwareBlockSum_raw = ch_sum_win;
 
@@ -1104,14 +1104,14 @@ void  QwMollerADC_Channel::ConstructBranchAndVector(TTree *tree, TString &prefix
       values.push_back("hw_sum_raw", save_new_decoder_fields ? 'L' : 'I');
     }
     if (bBlock_raw) {
-	for (int i = 0; i < fBlocksPerEvent; i++) {
+        for (int i = 0; i < fBlocksPerEvent; i++) {
       values.push_back(Form("block%d_raw",i), save_new_decoder_fields ? 'L' : 'I');
-	}
+        }
 
     }
 
       if (bBlock_raw) {
-	 for (int i = 0; i < fBlocksPerEvent; i++) {
+         for (int i = 0; i < fBlocksPerEvent; i++) {
         values.push_back(Form("SumSq_%d", i), 'L');
         values.push_back(Form("RawMin_%d", i), 'I');
         values.push_back(Form("RawMax_%d", i), 'I');
