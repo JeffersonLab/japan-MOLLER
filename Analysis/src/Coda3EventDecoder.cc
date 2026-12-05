@@ -251,8 +251,10 @@ void Coda3EventDecoder::printUserEvent(const UInt_t *buffer)
 		char *cbuf = (char *)buffer; // These are character data
 		size_t elen = sizeof(int)*(buffer[0]+1);
 		QwMessage << "Dump of event buffer .  Len = "<<elen<<QwLog::endl;
+
 		// This dump will look exactly like the text file that was inserted.
-		for (size_t ii=0; ii<elen; ii++) QwMessage << cbuf[ii];
+		auto log = gQwLogger::Instance().Log(QwLogLevel::kPlain,__PRETTY_FUNCTION__);
+		for (size_t ii=0; ii<elen; ii++) log << cbuf[ii];
 	}
 }
 
