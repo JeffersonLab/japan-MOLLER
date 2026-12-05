@@ -5,8 +5,6 @@
  * \date   2010-05-25
  */
 
-#include "QwBeamMod.h"
-
 // System headers
 #include <iostream>
 #include <stdexcept>
@@ -22,6 +20,8 @@
 #include "QwParameterFile.h"
 #include "QwHistogramHelper.h"
 #include "QwRootFile.h"
+#include "QwBeamMod.h"
+#include "QwBitWise.h"
 #ifdef __USE_DATABASE__
 #include "QwParitySchema.h"
 #include "QwParityDB.h"
@@ -378,70 +378,68 @@ Int_t QwBeamMod::LoadInputParameters(TString pedestalfile)
 }
 
 
+/*
+ * Increments the buffer pointer if the alignment filler word
+ * is found and buffer is not 8-Byte aligned
+ */
+static void CheckAndSkipAligmentFillerWord(int index, std::uint32_t*& buffer, bool lkDEBUG = false)
+{
+	constexpr std::uint32_t alignment_filler_word = 0xf0f0f0f0;
+	if (buffer[index]==alignment_filler_word && !CheckMemAlignment<8>(&buffer[index])){
+		buffer++;
+		if (lkDEBUG) {
+			QwOut << "QwBeamMod::CheckAndSkipAligmentFillerWord: "
+			      << "Skipped padding word 0xf0f0f0f0 at beginning of buffer." << QwLog::endl;
+		}
+	}
+}
+
 Int_t QwBeamMod::ProcessEvBuffer(const ROCID_t roc_id, const BankID_t bank_id, UInt_t* buffer, UInt_t num_words)
 {
 
-
-  Bool_t lkDEBUG=kFALSE;
-
-  Int_t index = GetSubbankIndex(roc_id,bank_id);
-
-
-  if (index>=0 && num_words>0){
-    //  We want to process this ROC.  Begin looping through the data.
-    if (lkDEBUG)
-      QwMessage << "QwBeamMod::ProcessEvBuffer:  "
-		<< "Begin processing ROC" << roc_id
-		<< " and subbank "<<bank_id
-		<< " number of words="<<num_words<<QwLog::endl;
-    if (buffer[0]==0xf0f0f0f0 && num_words%2==1){
-      buffer++;
-
-      if (lkDEBUG)
-	QwMessage << "QwBeamMod::ProcessEvBuffer:  "
-		  << "Skipped padding word 0xf0f0f0f0 at beginning of buffer."
-		  << QwLog::endl;
-    }
-
-    for(size_t i=0;i<fModChannelID.size();i++) {
-      if(fModChannelID[i].fSubbankIndex==index)	{
+	Bool_t lkDEBUG=kFALSE;
+	Int_t bank_idx = GetSubbankIndex(roc_id,bank_id);
+	if( bank_idx < 0 || num_words == 0 ) return 0;
+	//  We want to process this ROC.  Begin looping through the data.
 	if (lkDEBUG) {
-	  std::cout<<"found modulation data for "<<fModChannelID[i].fmodulename<<std::endl;
-	  std::cout<<"word left to read in this buffer:"<<num_words-fModChannelID[i].fWordInSubbank<<std::endl;
+		QwOut << "QwBeamMod::ProcessEvBuffer:  " << "Begin processing ROC" << roc_id
+			      << " and subbank "<<bank_id        << " number of words="<< num_words<< QwLog::endl;
 	}
-	fModChannel[fModChannelID[i].fIndex]->ProcessEvBuffer(&(buffer[fModChannelID[i].fWordInSubbank]),
-							      num_words-fModChannelID[i].fWordInSubbank);
-	//fModChannel[fModChannelID[i].fIndex]->PrintInfo();
-	//fModChannel[fModChannelID[i].fIndex]->PrintValue();
-	//fModChannel[fModChannelID[i].fIndex]->PrintErrorCounters();
-      }
-    }
+	for(auto& chan_id : fModChannelID) {
+		if( chan_id.fSubbankIndex != bank_idx ) continue;
+		auto cha_idx  = chan_id.fIndex;
+		auto buf_idx  = chan_id.fWordInSubbank;
+		auto* det = fModChannel[cha_idx];
+		CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+		if (lkDEBUG) {
+			 QwOut <<"found modulation data for "<<chan_id.fmodulename
+			       <<"word left to read in this buffer:"<<num_words-buf_idx<<QwLog::endl;
+		}
+		det->ProcessEvBuffer(&(buffer[buf_idx]), num_words-buf_idx);
+	}
+	for(Int_t i=fWordsPerSubbank[bank_idx].first; i<fWordsPerSubbank[bank_idx].second; i++) {
+		auto wrd_idx = fWord[i].fWordInSubbank;
+		if(wrd_idx+1 <= (Int_t)num_words) {
+			fWord[i].fValue=buffer[wrd_idx];
+		} else {
+			QwWarning << "QwBeamMod::ProcessEvBuffer:  There is not enough word in the buffer to read data for "
+				<< fWord[i].fWordName << QwLog::endl;
+			QwWarning << "QwBeamMod::ProcessEvBuffer:  Words in this buffer:" << num_words
+				<< " trying to read word number =" << fWord[i].fWordInSubbank << QwLog::endl;
+		}
+	}
+	if(lkDEBUG) {
+		QwDebug << "QwBeamMod::ProcessEvBuffer:  Done with Processing this event" << QwLog::endl;
+		for(size_t i=0;i<fWord.size();i++) {
+			QwOut << " word number = " << i << " ";
+			fWord[i].Print();
+		}
+	}
 
-    for(Int_t i=fWordsPerSubbank[index].first; i<fWordsPerSubbank[index].second; i++) {
-      if(fWord[i].fWordInSubbank+1<= (Int_t) num_words) {
-	fWord[i].fValue=buffer[fWord[i].fWordInSubbank];
-	//fWord[i].Print();
-      } else {
-	QwWarning << "QwBeamMod::ProcessEvBuffer:  There is not enough word in the buffer to read data for "
-		  << fWord[i].fWordName << QwLog::endl;
-	QwWarning << "QwBeamMod::ProcessEvBuffer:  Words in this buffer:" << num_words
-		  << " trying to read word number =" << fWord[i].fWordInSubbank << QwLog::endl;
-      }
-    }
-    if(lkDEBUG) {
-      QwDebug << "QwBeamMod::ProcessEvBuffer:  Done with Processing this event" << QwLog::endl;
-      for(size_t i=0;i<fWord.size();i++) {
-	std::cout << " word number = " << i << " ";
-	fWord[i].Print();
-      }
-    }
+	lkDEBUG=kFALSE;
+	SetDataLoaded(kTRUE);
 
-  }
-  lkDEBUG=kFALSE;
-
-  SetDataLoaded(kTRUE);
-
-  return 0;
+	return 0;
 }
 
 Bool_t QwBeamMod::ApplySingleEventCuts(){
