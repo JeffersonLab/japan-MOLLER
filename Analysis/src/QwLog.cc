@@ -79,9 +79,15 @@ void QwLogProxy::AddColor()
 	fBuffer << GetLevelColor(fLevel);
 }
 
-void QwLogProxy::AddHeader()
+void QwLogProxy::AddHeader(bool addLevel, bool addTs)
 {
-	fBuffer << '[' << fLevel << " | " << GetTime() << "]: ";
+	if( addLevel and addTs ) {
+		fBuffer << '[' << fLevel << " | " << GetTime() << "]: ";
+	} else if( addLevel ) {
+		fBuffer << '[' << fLevel << "]: ";
+	} else {
+		fBuffer << '[' << GetTime() << "]: ";
+	}
 }
 
 void QwLogProxy::FlushBuffer()
@@ -134,6 +140,8 @@ gQwLogger::gQwLogger()
 , fFileLogger(nullptr, QwLogLevel::kMessage)
 , fPrintFunctionSignature{false}
 , fUseColor{false}
+, fUseTimestamp{false}
+, fUseDescr{false}
 { }
 
 gQwLogger& gQwLogger::Instance()
@@ -149,7 +157,7 @@ QwLogProxy gQwLogger::Log(QwLogLevel level, std::string_view msg)
   	// Override log level of this sink when in a debugged function
   	if( IsDebugFunction(msg) ) { level = QwLogLevel::kAlways; }
 	if( PrintWithColor() ) { llog.AddColor(); }
-	if(level != QwLogLevel::kPlain) { llog.AddHeader(); }
+	if(level != QwLogLevel::kPlain) { llog.AddHeader(fUseDescr, fUseTimestamp); }
 	if( PrintFuncSignature() ) { llog << msg << " -> "; }
 
 	return llog;
@@ -197,13 +205,26 @@ bool gQwLogger::IsDebugFunction(std::string_view func_sig)
 }
 
 bool gQwLogger::PrintFuncSignature() const { return fPrintFunctionSignature; }
-bool gQwLogger::PrintWithColor()     const { return fUseColor; }
+bool gQwLogger::PrintWithColor()     const { return fUseColor;     }
+bool gQwLogger::PrintTimestamp()     const { return fUseTimestamp; }
+bool gQwLogger::PrintDescription()    const { return fUseTimestamp; }
 
 
 void gQwLogger::SetScreenColor(bool flag)
 {
 	fUseColor = flag;
 }
+
+void gQwLogger::SetTimestamp(bool flag)
+{
+	fUseTimestamp = flag;
+}
+
+void gQwLogger::SetDescription(bool flag)
+{
+	fUseDescr = flag;
+}
+
 
 void gQwLogger::SetScreenThreshold(int thr)
 {
@@ -241,6 +262,12 @@ void gQwLogger::DefineOptions(QwOptions* options)
 	options->AddOptions("Logging options")("QwLog.color",
 			po::value<bool>()->default_value(true),
 			"colored screen output");
+	options->AddOptions("Logging Timestamps")("QwLog.timestamp",
+			po::value<bool>()->default_value(true),
+			"Add TimeStamps to Global Log Header");
+	options->AddOptions("Logging Description")("QwLog.descr",
+			po::value<bool>()->default_value(true),
+			"Add Log Description to Global Log Header");
 	options->AddOptions("Logging options")("QwLog.logfile",
 			po::value<std::string>(),
 			"log file");
@@ -281,6 +308,10 @@ void gQwLogger::ProcessOptions(QwOptions* options)
 
   // Set color flag
   SetScreenColor(options->GetValue<bool>("QwLog.color"));
+  // Set timestamp flag
+  SetTimestamp(options->GetValue<bool>("QwLog.timestamp"));
+  // Set Description flag
+  SetDescription(options->GetValue<bool>("QwLog.descr"));
 
   // Set the flags for function name and signature printing
   fPrintFunctionSignature = options->GetValue<bool>("QwLog.print-signature");
