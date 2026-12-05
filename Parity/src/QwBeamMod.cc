@@ -386,6 +386,7 @@ static void CheckAndSkipAligmentFillerWord(int index, std::uint32_t*& buffer, bo
 {
 	constexpr std::uint32_t alignment_filler_word = 0xf0f0f0f0;
 	if (buffer[index]==alignment_filler_word && !CheckMemAlignment<8>(&buffer[index])){
+		buffer++;
 		if (lkDEBUG) {
 			QwOut << "QwBeamMod::CheckAndSkipAligmentFillerWord: "
 			      << "Skipped padding word 0xf0f0f0f0 at beginning of buffer." << QwLog::endl;
