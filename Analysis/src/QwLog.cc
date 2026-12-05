@@ -85,7 +85,7 @@ void QwLogProxy::AddHeader(bool addLevel, bool addTs)
 		fBuffer << '[' << fLevel << " | " << GetTime() << "]: ";
 	} else if( addLevel ) {
 		fBuffer << '[' << fLevel << "]: ";
-	} else {
+	} else if( addTs ){
 		fBuffer << '[' << GetTime() << "]: ";
 	}
 }
@@ -262,10 +262,10 @@ void gQwLogger::DefineOptions(QwOptions* options)
 	options->AddOptions("Logging options")("QwLog.color",
 			po::value<bool>()->default_value(true),
 			"colored screen output");
-	options->AddOptions("Logging Timestamps")("QwLog.timestamp",
+	options->AddOptions("Logging options")("QwLog.timestamp",
 			po::value<bool>()->default_value(true),
 			"Add TimeStamps to Global Log Header");
-	options->AddOptions("Logging Description")("QwLog.descr",
+	options->AddOptions("Logging options")("QwLog.descr",
 			po::value<bool>()->default_value(true),
 			"Add Log Description to Global Log Header");
 	options->AddOptions("Logging options")("QwLog.logfile",
