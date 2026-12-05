@@ -379,8 +379,8 @@ Int_t QwBeamMod::LoadInputParameters(TString pedestalfile)
 
 
 /*
- * Increments the index if the alignment filer word is found and
- * buffer is not 8-Byte aligned
+ * Increments the buffer pointer if the alignment filler word
+ * is found and buffer is not 8-Byte aligned
  */
 static void CheckAndSkipAligmentFillerWord(int index, std::uint32_t*& buffer, bool lkDEBUG = false)
 {
