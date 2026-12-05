@@ -267,7 +267,7 @@ void gQwLogger::DefineOptions(QwOptions* options)
 			"Add TimeStamps to Global Log Header");
 	options->AddOptions("Logging options")("QwLog.descr",
 			po::value<bool>()->default_value(true),
-			"Add Log Description to Global Log Header");
+			"Add Description to Global Log Header");
 	options->AddOptions("Logging options")("QwLog.logfile",
 			po::value<std::string>(),
 			"log file");
