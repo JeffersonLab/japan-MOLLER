@@ -8,8 +8,6 @@
  * Documentation-only edits; runtime behavior unchanged.
  */
 
-#include "QwBeamLine.h"
-
 // System headers
 #include <iostream>
 #include <stdexcept>
@@ -21,6 +19,8 @@
 #endif
 
 // Qweak headers
+#include "QwBeamLine.h"
+#include "QwBitWise.h"
 #include "QwLog.h"
 #ifdef __USE_DATABASE__
 #include "QwParitySchema.h"
@@ -1124,6 +1124,22 @@ void QwBeamLine::EncodeEventData(std::vector<UInt_t> &buffer)
   }
 }
 
+/*
+ * Increments the index if the alignment filer word is found and
+ * buffer is not 8-Byte aligned
+ */
+static void CheckAndSkipAligmentFillerWord(int index, std::uint32_t*& buffer, bool lkDEBUG = false)
+{
+	constexpr std::uint32_t alignment_filler_word = 0xf0f0f0f0;
+	if (buffer[index]==alignment_filler_word && !CheckMemAlignment<8>(&buffer[index])){
+		buffer++;
+		if (lkDEBUG) {
+			QwOut << "QwBeamLine::CheckAndSkipAligmentFillerWord: "
+			      << "Skipped padding word 0xf0f0f0f0 at beginning of buffer." << QwLog::endl;
+		}
+	}
+}
+
 //*****************************************************************//
 /**
  * Route a raw ROC/bank buffer to the correct devices and subelements.
@@ -1171,123 +1187,115 @@ void QwBeamLine::EncodeEventData(std::vector<UInt_t> &buffer)
  */
 Int_t QwBeamLine::ProcessEvBuffer(const ROCID_t roc_id, const BankID_t bank_id, UInt_t* buffer, UInt_t num_words)
 {
-  Bool_t lkDEBUG=kFALSE;
+	Bool_t lkDEBUG=kFALSE;
 
-  Int_t index = GetSubbankIndex(roc_id,bank_id);
-  if (index>=0 && num_words>0){
-    //  We want to process this ROC.  Begin looping through the data.
-    if (lkDEBUG)
-      std::cout << "QwBeamLine::ProcessEvBuffer:  "
-                << "Begin processing ROC" << roc_id
-                << " and subbank "<<bank_id
-                << " number of words="<<num_words<<std::endl;
-    if (buffer[0]==0xf0f0f0f0 && num_words%2==1){
-      buffer++;
-      if (lkDEBUG)
-        std::cout << "QwBeamLine::ProcessEvBuffer:  "
-                  << "Skipped padding word 0xf0f0f0f0 at beginning of buffer."
-                  << std::endl;
-    }
+	Int_t bank_idx = GetSubbankIndex(roc_id,bank_id);
+	if (bank_idx < 0 || num_words == 0) return 0;
+	if (lkDEBUG) {
+		QwOut << "QwBeamLine::ProcessEvBuffer:  "
+			<< "Begin processing ROC" << roc_id
+			<< " and subbank "<<bank_id
+			<< " number of words="<<num_words<< QwLog::endl;
+	}
 
-    for(size_t i=0;i<fBeamDetectorID.size();i++)
-      {
-        if(fBeamDetectorID[i].fSubbankIndex==index)
-          {
-
-            if(fBeamDetectorID[i].fTypeID==kQwBPMStripline)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found stripline data for "<<fBeamDetectorID[i].fdetectorname<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fStripline[fBeamDetectorID[i].fIndex].get()->
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank,
-                                  fBeamDetectorID[i].fSubelement);
-              }
-
-            if(fBeamDetectorID[i].fTypeID==kQwQPD)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found qpd data for "<<fBeamDetectorID[i].fdetectorname<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fQPD[fBeamDetectorID[i].fIndex].
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank,
-                                  fBeamDetectorID[i].fSubelement);
-              }
-
-            if(fBeamDetectorID[i].fTypeID==kQwLinearArray)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found linear array data for "<<fBeamDetectorID[i].fdetectorname<<fBeamDetectorID[i].fIndex<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fLinearArray[fBeamDetectorID[i].fIndex].get()->
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank,
-                                  fBeamDetectorID[i].fSubelement);
-
-              }
-
-            if(fBeamDetectorID[i].fTypeID==kQwBPMCavity)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found stripline data for "<<fBeamDetectorID[i].fdetectorname<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fCavity[fBeamDetectorID[i].fIndex].
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank,
-                                  fBeamDetectorID[i].fSubelement);
-              }
-
-            if(fBeamDetectorID[i].fTypeID==kQwBCM)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found bcm data for "<<fBeamDetectorID[i].fdetectorname<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fBCM[fBeamDetectorID[i].fIndex].get()->
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank);
-              }
-
-            if(fBeamDetectorID[i].fTypeID==kQwClock)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found clock data for "<<fBeamDetectorID[i].fdetectorname<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fClock[fBeamDetectorID[i].fIndex].get()->
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank);
-              }
-
-            if(fBeamDetectorID[i].fTypeID==kQwHaloMonitor)
-              {
-                if (lkDEBUG)
-                  {
-                    std::cout<<"found halo monitor data for "<<fBeamDetectorID[i].fdetectorname<<std::endl;
-                    std::cout<<"word left to read in this buffer:"<<num_words-fBeamDetectorID[i].fWordInSubbank<<std::endl;
-                  }
-                fHaloMonitor[fBeamDetectorID[i].fIndex].
-                  ProcessEvBuffer(&(buffer[fBeamDetectorID[i].fWordInSubbank]),
-                                  num_words-fBeamDetectorID[i].fWordInSubbank);
-              }
-
-          }
-      }
-  }
-
-  return 0;
+	for(auto& det_id : fBeamDetectorID)
+	{
+		if( det_id.fSubbankIndex != bank_idx ) continue;
+		auto det_idx  = det_id.fIndex;
+		auto buf_idx  = det_id.fWordInSubbank;
+		auto sub_elem = det_id.fSubelement;
+		switch(det_id.fTypeID)
+		{
+			case kQwBPMStripline:
+			{
+				auto* det  = fStripline[det_idx].get();
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut <<"found stripline data for "<< det_id.fdetectorname
+						<<"word left to read in this buffer:"<< num_words - buf_idx << QwLog::endl;
+				}
+				det->ProcessEvBuffer(&(buffer[buf_idx]), num_words - buf_idx, sub_elem);
+				break;
+			}
+			case kQwQPD:
+			{
+				auto& det     = fQPD[det_idx];
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut <<"found qpd data for "<<det_id.fdetectorname
+						<<"word left to read in this buffer:"<<num_words - buf_idx<< QwLog::endl;
+				}
+				det.ProcessEvBuffer(&(buffer[buf_idx]), num_words - buf_idx, sub_elem);
+				break;
+			}
+			case kQwLinearArray:
+			{
+				auto* det     = fLinearArray[det_idx].get();
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut << "found linear array data for " <<det_id.fdetectorname
+						<<"word left to read in this buffer:"<< num_words - buf_idx <<QwLog::endl;
+				}
+				det->ProcessEvBuffer(&(buffer[buf_idx]), num_words-buf_idx, sub_elem);
+				break;
+			}
+			case kQwBPMCavity:
+			{
+				auto& det     = fCavity[det_idx];
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut <<"found stripline data for "<<det_id.fdetectorname
+						<<"word left to read in this buffer:"<<num_words-buf_idx <<QwLog::endl;
+				}
+				det.ProcessEvBuffer(&(buffer[buf_idx]),num_words-buf_idx,sub_elem);
+				break;
+			}
+			case kQwBCM:
+			{
+				auto* det  = fBCM[det_idx].get();
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut <<"found bcm data for "<<det_id.fdetectorname
+						<<"word left to read in this buffer:"<<num_words-buf_idx << QwLog::endl;
+				}
+				det->ProcessEvBuffer(&(buffer[buf_idx]), num_words - buf_idx);
+				break;
+			}
+			case kQwClock:
+			{
+				auto* det  = fClock[det_idx].get();
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut <<"found clock data for "<<det_id.fdetectorname
+						<<"word left to read in this buffer:"<<num_words-buf_idx<< QwLog::endl;
+				}
+				det->ProcessEvBuffer(&(buffer[buf_idx]), num_words-buf_idx);
+				break;
+			}
+			case kQwHaloMonitor:
+			{
+				auto& det  = fHaloMonitor[det_idx];
+				CheckAndSkipAligmentFillerWord(buf_idx, buffer, lkDEBUG);
+				if (lkDEBUG)
+				{
+					QwOut <<"found halo monitor data for "<<det_id.fdetectorname
+						<<"word left to read in this buffer:"<<num_words-buf_idx <<QwLog::endl;
+				}
+				det.ProcessEvBuffer(&(buffer[buf_idx]), num_words-buf_idx);
+				break;
+			}
+			default:
+				QwWarning << "QwBeamLine::ProcessEvBuffer: Unknown detector ID (" << det_id.fTypeID << ") given!";
+				break;
+		} //  switch
+	}
+	return 0;
 }
 
 
