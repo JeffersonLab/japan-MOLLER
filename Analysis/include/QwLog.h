@@ -111,7 +111,7 @@ public:
 public:
 	// Class Style Modifiers
 	void AddColor();
-	void AddHeader();
+	void AddHeader(bool addLevel = true, bool addTs = true);
 };
 
 // Idea, the PtrLikeType
@@ -186,6 +186,10 @@ class gQwLogger : public VQwLogger
     bool fPrintFunctionSignature;
     //! Flag to disable color
     bool fUseColor;
+    //! Flag to disable timestamps
+	bool fUseTimestamp;
+    //! Flag to disable log description
+	bool fUseDescr;
 
 	gQwLogger();
 public:
@@ -221,6 +225,15 @@ public:
      */
     void SetScreenColor(bool flag);
 	bool PrintWithColor() const;
+    /*! \brief Enable or Disable Timestamps
+     */
+	void SetTimestamp(bool flag);
+	bool PrintTimestamp() const;
+
+    /*! \brief Enable or Disable Log Description
+     */
+	void SetDescription(bool flag);
+	bool PrintDescription() const;
 
     /*! \brief Set the screen log level
      */

@@ -311,11 +311,11 @@ void QwOptions::ParseConfigFile()
  */
 void QwOptions::Usage()
 {
-  QwMessage << QwLog::endl;
-  QwMessage << "Welcome to the Qweak analyzer code." << QwLog::endl;
-  QwMessage << QwLog::endl;
+  QwOut << QwLog::endl;
+  QwOut << "Welcome to the Qweak analyzer code." << QwLog::endl;
+  QwOut << QwLog::endl;
   for (size_t i = 0; i < fOptionBlock.size(); i++)
-    QwMessage << *(fOptionBlock.at(i)) << QwLog::endl;
+    QwOut << *(fOptionBlock.at(i)) << QwLog::endl;
 }
 
 
